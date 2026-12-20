@@ -77,7 +77,7 @@
 				BB000000000000000000010B /* HistoryView.swift */,
 				BB000000000000000000010C /* SettingsView.swift */,
 				BB0000000000000000000201 /* Assets.xcassets */,
-				BB0000000000000000000202 /* LaunchScreen.storyboard */,
+				CC0000000000000000000202 /* LaunchScreen.storyboard */,
 				BB0000000000000000000203 /* Info.plist */,
 			);
 			path = App;
