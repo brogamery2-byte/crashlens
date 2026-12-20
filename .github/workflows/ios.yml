@@ -17,11 +17,21 @@ jobs:
         run: xcode-select -p && xcodebuild -version
       - name: Build the app without code signing
         run: |
+          set +e
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            build
+            build > build.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "---- Build errors ----"
+            grep -E "error:|The following build commands failed|BUILD FAILED" build.log | head -80
+            echo "---- Last 40 lines ----"
+            tail -40 build.log
+            exit $status
+          fi
+          grep -E "warning:|BUILD SUCCEEDED" build.log | head -60
       - name: Package the unsigned IPA
         run: |
           APP=build/Build/Products/Release-iphoneos/App.app
