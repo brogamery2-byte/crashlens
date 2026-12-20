@@ -16,7 +16,18 @@ export interface HttpRequest { url: string; init: { method: 'POST'; headers: Rec
 export type FetchLike = (url: string, init: HttpRequest['init']) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
 const HTTPS_URL = /^https:\/\/[^\s/@?#]+(?:\/[^\s?#]*)?$/;
-const LOCAL_URL = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/[^\s?#]*)?$/;
+/** Plain http is allowed only for this device (localhost) and private local networks (home LAN, .local names). */
+const LOCAL_URL = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|(?:[a-z0-9-]+\.)+local)(?::\d+)?(?:\/[^\s?#]*)?$/i;
+
+/** One-tap base URLs for OpenAI-compatible servers, including offline model servers on the same device or LAN. */
+export const BASE_URL_PRESETS: [string, string][] = [
+  ['OpenAI', 'https://api.openai.com/v1'],
+  ['OpenRouter', 'https://openrouter.ai/api/v1'],
+  ['Groq', 'https://api.groq.com/openai/v1'],
+  ['Ollama', 'http://localhost:11434/v1'],
+  ['LM Studio', 'http://localhost:1234/v1'],
+  ['llama.cpp', 'http://localhost:8080/v1'],
+];
 
 /** Returns a user-facing problem description, or null when the configuration is usable. */
 export function validateConfig(cfg: AiConfig): string | null {
@@ -25,7 +36,7 @@ export function validateConfig(cfg: AiConfig): string | null {
   if (cfg.provider === 'openai-compatible') {
     const base = (cfg.baseUrl ?? '').trim();
     if (!base) return 'Enter the provider base URL, for example https://api.openai.com/v1.';
-    if (!HTTPS_URL.test(base) && !LOCAL_URL.test(base)) return 'The base URL must start with https:// (plain http is only allowed for localhost).';
+    if (!HTTPS_URL.test(base) && !LOCAL_URL.test(base)) return 'The base URL must start with https:// (plain http is allowed only for localhost and private local network addresses).';
     if (!cfg.apiKey.trim() && !LOCAL_URL.test(base)) return 'Enter your API key.';
     return null;
   }

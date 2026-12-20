@@ -1,6 +1,6 @@
 import './style.css';
 import { SAMPLES, analyze, normalizeLog } from '../analyzer/index.ts';
-import { PROVIDER_LABELS, askAi, buildPayload, describeRedactions, validateConfig } from '../ai/index.ts';
+import { BASE_URL_PRESETS, DEFAULT_ON_DEVICE_MODEL, ON_DEVICE_LABEL, ON_DEVICE_MODELS, PROVIDER_LABELS, askAi, askOnDevice, buildPayload, describeRedactions, loadOnDeviceModel, onDeviceSupport, validateConfig } from '../ai/index.ts';
 
 /* UI layer. All analysis comes from src/analyzer (tested TypeScript); this file only renders it. */
 const $=s=>document.querySelector(s);
@@ -10,7 +10,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');setTim
 const copy=t=>{try{navigator.clipboard.writeText(t).then(()=>toast('Copied'),()=>toast('Copy blocked by browser'))}catch{toast('Copy blocked by browser')}};
 
 /* ---------- Settings (persisted locally) ---------- */
-const S=Object.assign({theme:'system',hist:true,full:false,fs:16,wrap:false,ln:true,aiOn:false,aiProvider:'anthropic',aiModel:'',aiBase:'',aiRemember:false},store.get('cl:settings',{}));
+const S=Object.assign({theme:'system',hist:true,full:false,fs:16,wrap:false,ln:true,aiOn:false,aiProvider:'anthropic',aiModel:'',aiBase:'',aiRemember:false,aiLocalModel:''},store.get('cl:settings',{}));
 const saveS=()=>{store.set('cl:settings',S);applyTheme()};
 function applyTheme(){const r=document.documentElement;S.theme==='system'?r.removeAttribute('data-theme'):r.dataset.theme=S.theme;r.style.setProperty('--fs',S.fs+'px')}
 
@@ -27,29 +27,38 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
  Off by default. The key lives in memory unless "remember" is ticked. Only the redacted excerpt shown in the preview is sent,
  straight from this browser to the chosen provider. AI output is shown as plain text only and never executed. */
 let aiKey=S.aiRemember?store.get('cl:aikey',''):'';
-const PRESETS=[['OpenAI','https://api.openai.com/v1'],['OpenRouter','https://openrouter.ai/api/v1'],['Groq','https://api.groq.com/openai/v1'],['Ollama (local)','http://localhost:11434/v1']];
+const providerLabel=k=>k==='on-device'?ON_DEVICE_LABEL:PROVIDER_LABELS[k];
 const aiCfg=()=>({provider:S.aiProvider,model:(S.aiModel||'').trim(),baseUrl:(S.aiBase||'').trim(),apiKey:aiKey});
 async function callAi(req){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),60000);
  try{return await askAi(aiCfg(),req,(u,i)=>fetch(u,{...i,signal:ctl.signal}))}
  finally{clearTimeout(to)}}
 function aiSection(r){
  if(!S.aiOn)return h('section',{class:'pn'},h('h2',{},'Second opinion (optional)'),h('p',{class:'mu'},'Turn on AI analysis in Settings to ask your own AI provider to double-check this result. It is off by default, and nothing is sent without a preview.'),h('button',{class:'btn',onclick:()=>nav('settings')},'Open Settings'));
- const box=h('div',{}),el=sec('Second opinion (AI)',box),label=PROVIDER_LABELS[S.aiProvider];
- const problem=validateConfig(aiCfg());
- if(problem){box.append(h('p',{class:'mu'},problem),h('button',{class:'btn',onclick:()=>nav('settings')},'Open Settings'));return el}
- const reset=()=>box.replaceChildren(h('p',{class:'mu'},'Sends a short, redacted summary to '+label+' for a second opinion. You review it first.'),h('button',{class:'btn',onclick:preview},'Ask '+label+' to double-check'));
+ const box=h('div',{}),el=sec('Second opinion (AI)',box),onDev=S.aiProvider==='on-device',label=providerLabel(S.aiProvider);
+ if(onDev){const sup=onDeviceSupport();if(!sup.ok){box.append(h('p',{class:'mu'},sup.reason),h('button',{class:'btn',onclick:()=>nav('settings')},'Open Settings'));return el}}
+ else{const problem=validateConfig(aiCfg());if(problem){box.append(h('p',{class:'mu'},problem),h('button',{class:'btn',onclick:()=>nav('settings')},'Open Settings'));return el}}
+ const intro=onDev?'Runs a model on this device. Review the excerpt first; nothing leaves the device.':'Sends a short, redacted summary to '+label+' for a second opinion. You review it first.';
+ const reset=()=>box.replaceChildren(h('p',{class:'mu'},intro),h('button',{class:'btn',onclick:preview},'Ask '+label+' to double-check'));
  const preview=()=>{const p=buildPayload(r);
   box.replaceChildren(h('p',{},'Review before sending. Only this excerpt goes to '+label+'. Your full log stays in your browser.'),h('pre',{class:'sendpre'},p.user),h('p',{class:'mu'},describeRedactions(p.redactions)+' Check the text above for anything private that was not caught.'),h('details',{},h('summary',{},'Instructions sent with it'),h('pre',{class:'sendpre'},p.system)),h('div',{class:'bar'},h('button',{class:'btn pri',onclick:()=>send(p)},'Send to '+label),h('button',{class:'btn',onclick:reset},'Cancel')))};
- const send=async p=>{box.replaceChildren(h('p',{role:'status'},'Waiting for '+label+'…'));
-  try{const t=await callAi({system:p.system,user:p.user});
+ const send=async p=>{const st=h('p',{role:'status'},onDev?'Loading the on-device model…':'Waiting for '+label+'…');box.replaceChildren(st);
+  try{let t;
+   if(onDev){const model=(S.aiLocalModel||'').trim()||DEFAULT_ON_DEVICE_MODEL;
+    const engine=await loadOnDeviceModel(model,pr=>{st.textContent='Loading '+model.split('-')[0]+'… '+Math.round((pr.progress||0)*100)+'% '+(pr.text||'').slice(0,80)});
+    st.textContent='Thinking on this device…';t=await askOnDevice(engine,{system:p.system,user:p.user})}
+   else t=await callAi({system:p.system,user:p.user});
    box.replaceChildren(h('p',{class:'mu'},'⚠ AI-generated, may be wrong. Check it against the evidence above and review any command before you run it.'),h('div',{class:'aiout'},t),h('div',{class:'bar'},h('button',{class:'btn',onclick:()=>copy(t)},'Copy answer'),h('button',{class:'btn',onclick:preview},'Ask again')))}
   catch(e){box.replaceChildren(h('p',{role:'alert'},'✕ '+String(e&&e.message||e)),h('div',{class:'bar'},h('button',{class:'btn',onclick:preview},'Back to preview'),h('button',{class:'btn',onclick:()=>nav('settings')},'Open Settings')))}};
  reset();return el}
 function aiPanel(){const st=h('p',{class:'mu',role:'status'},'');
  const inp=(k,props,onInput)=>h('input',{class:'in',...props,oninput:e=>onInput(e.target.value)});
- const prov=h('select',{'aria-label':'AI provider',onchange:e=>{S.aiProvider=e.target.value;saveS();render()}},Object.keys(PROVIDER_LABELS).map(k=>h('option',{value:k,...(S.aiProvider===k?{selected:''}:{})},PROVIDER_LABELS[k])));
+ const prov=h('select',{'aria-label':'AI provider',onchange:e=>{S.aiProvider=e.target.value;saveS();render()}},[...Object.keys(PROVIDER_LABELS),'on-device'].map(k=>h('option',{value:k,...(S.aiProvider===k?{selected:''}:{})},providerLabel(k))));
+ if(S.aiProvider==='on-device'){const cur=(S.aiLocalModel||'').trim()||DEFAULT_ON_DEVICE_MODEL,sup=onDeviceSupport(),info=ON_DEVICE_MODELS.find(m=>m.id===cur);
+  const pick=h('select',{'aria-label':'On-device model',onchange:e=>{S.aiLocalModel=e.target.value;saveS();render()}},ON_DEVICE_MODELS.map(m=>h('option',{value:m.id,...(cur===m.id?{selected:''}:{})},m.label+' • '+m.size)));
+  return h('div',{},h('p',{class:'mu'},'Runs a small language model on this device with WebGPU. The model is downloaded once and kept on the device; after that it works with no network. No key, no account, and nothing leaves the device.'),
+   h('label',{class:'fld'},'Provider',prov),h('label',{class:'fld'},'On-device model',pick),info&&h('p',{class:'mu'},info.note+' Download size '+info.size+'. Weights stay in the app data; remove the app to delete them.'),sup.ok?h('p',{class:'mu'},'This device offers WebGPU.'):h('p',{role:'alert'},'✕ '+sup.reason),st)}
  const model=h('input',{class:'in','aria-label':'Model name',placeholder:'Model name from your provider docs',value:S.aiModel||'',autocomplete:'off',autocapitalize:'off',spellcheck:'false',oninput:e=>{S.aiModel=e.target.value;saveS()}});
- const base=S.aiProvider==='openai-compatible'?h('div',{},h('input',{class:'in','aria-label':'Base URL',placeholder:'https://api.openai.com/v1',value:S.aiBase||'',autocomplete:'off',autocapitalize:'off',spellcheck:'false',oninput:e=>{S.aiBase=e.target.value;saveS()}}),h('div',{class:'bar'},PRESETS.map(([n,u])=>h('button',{class:'btn',onclick:()=>{S.aiBase=u;saveS();render()}},n)))):null;
+ const base=S.aiProvider==='openai-compatible'?h('div',{},h('input',{class:'in','aria-label':'Base URL',placeholder:'https://api.openai.com/v1',value:S.aiBase||'',autocomplete:'off',autocapitalize:'off',spellcheck:'false',oninput:e=>{S.aiBase=e.target.value;saveS()}}),h('div',{class:'bar'},BASE_URL_PRESETS.map(([n,u])=>h('button',{class:'btn',onclick:()=>{S.aiBase=u;saveS();render()}},n))),h('p',{class:'mu'},'For an offline model server on your computer or local network: run Ollama, LM Studio or llama.cpp and use its base URL. Leave the key empty. On a phone, localhost means the phone itself, so use the computer\'s local IP address instead.')):null;
  const key=h('input',{class:'in',type:'password','aria-label':'API key',placeholder:'API key',autocomplete:'off',autocapitalize:'off',spellcheck:'false',value:aiKey,oninput:e=>{aiKey=e.target.value;if(S.aiRemember)store.set('cl:aikey',aiKey)}});
  const rem=h('label',{class:'chkl'},h('input',{type:'checkbox',...(S.aiRemember?{checked:''}:{}),onchange:e=>{S.aiRemember=e.target.checked;saveS();if(S.aiRemember)store.set('cl:aikey',aiKey);else{try{localStorage.removeItem('cl:aikey')}catch{}}}}),h('span',{},'Remember the key on this device',h('div',{class:'mu'},'Off by default: the key is kept in memory and disappears when you close the tab. If on, it is stored unencrypted in this browser, where extensions and anyone using this device could read it.')));
  const test=h('button',{class:'btn',onclick:async()=>{const p=validateConfig(aiCfg());if(p){st.textContent='✕ '+p;return}st.textContent='Testing…';
@@ -159,19 +168,20 @@ function vHistory(m){const a=H();m.append(h('div',{class:'bar'},h('h1',{},'Histo
 function vSettings(m){const tg=(k,l,d)=>h('label',{class:'chkl'},h('input',{type:'checkbox',...(S[k]?{checked:''}:{}),onchange:e=>{S[k]=e.target.checked;saveS()}}),h('span',{},l,h('div',{class:'mu'},d)));
  m.append(h('h1',{},'Settings'),
  sec('Appearance',h('select',{'aria-label':'Theme',onchange:e=>{S.theme=e.target.value;saveS()}},['system','dark','light'].map(v=>h('option',{value:v,...(S.theme===v?{selected:''}:{})},v[0].toUpperCase()+v.slice(1))))),
- sec('Analysis',h('p',{},'The rule-based analysis always runs first, locally.'),h('label',{class:'chkl'},h('input',{type:'checkbox',...(S.aiOn?{checked:''}:{}),onchange:e=>{S.aiOn=e.target.checked;saveS();render()}}),h('span',{},'AI second opinion (external)',h('div',{class:'mu'},S.aiOn?'ON: an Ask AI button appears on results. Nothing is sent until you review a preview and press Send.':'OFF (default). Nothing is ever sent anywhere.'))),S.aiOn&&aiPanel()),
+ sec('Analysis',h('p',{},'The rule-based analysis always runs first, locally.'),h('label',{class:'chkl'},h('input',{type:'checkbox',...(S.aiOn?{checked:''}:{}),onchange:e=>{S.aiOn=e.target.checked;saveS();render()}}),h('span',{},'AI second opinion (offline or online)',h('div',{class:'mu'},S.aiOn?'ON: an Ask AI button appears on results. Choose an on-device model, a local Ollama/LM Studio server, or a cloud provider. Nothing is sent until you review a preview and press Send.':'OFF (default). Nothing is ever sent anywhere.'))),S.aiOn&&aiPanel()),
  sec('Privacy',tg('hist','Store history','Save a summary of each analysis in this browser.'),tg('full','Store full logs with history','Saves up to 200 KB of each log in this browser so you can reopen analyses. Logs may contain private paths or usernames.')),
  sec('Editor',tg('ln','Line numbers',''),tg('wrap','Wrap lines in the log viewer',''),h('label',{},'Font size: ',h('input',{type:'range',min:13,max:20,value:S.fs,'aria-label':'Font size',onchange:e=>{S.fs=+e.target.value;saveS()}}))))}
 
 const FM=[['Java','Exception, RuntimeException, NullPointerException, ClassNotFoundException, NoClassDefFoundError, OutOfMemoryError, StackOverflowError, UnsupportedClassVersionError, IllegalArgumentException, IllegalStateException, UnsupportedOperationException, ArrayIndexOutOfBoundsException, ClassCastException.','Parses "at pkg.Class.method(File.java:12)" frames and Caused by chains.','Messages are matched by text; no bytecode or classpath inspection.'],
-['Python','Traceback, ModuleNotFoundError, KeyError, ImportError, IndexError, AttributeError, FileNotFoundError, ValueError and TypeError, plus generic handling of other *Error names.','Parses File "x.py", line N, in fn frames.','PermissionError and MemoryError have no dedicated rule yet.'],
-['JavaScript / TypeScript / Node.js','TypeError (undefined/null property), ReferenceError, SyntaxError, invalid JSON, maximum call stack, unhandled promise rejections, module resolution, ESM/CommonJS conflicts, npm ERESOLVE and EACCES, TypeScript compiler errors (TSxxxx).','Parses "at fn (file:line:col)" frames.','No source map support. Other npm errors get only a generic explanation.'],
+['Python','Traceback, ModuleNotFoundError, KeyError, ImportError, IndexError, AttributeError, FileNotFoundError, ValueError, TypeError, ZeroDivisionError, PermissionError, MemoryError, RecursionError, ConnectionError/TimeoutError, json JSONDecodeError, plus generic handling of other *Error names.','Parses File "x.py", line N, in fn frames.','Only the listed errors have dedicated rules.'],
+['JavaScript / TypeScript / Node.js','TypeError (undefined/null property), ReferenceError, SyntaxError, invalid JSON, maximum call stack, unhandled promise rejections, module resolution, ESM/CommonJS conflicts, npm ERESOLVE and EACCES, TypeScript compiler errors (TSxxxx), ENOENT file not found, EADDRINUSE port in use, ECONNREFUSED, CORS blocks, failed fetch, "X is not a function".','Parses "at fn (file:line:col)" frames.','No source map support. Other npm errors get only a generic explanation.'],
 ['C / C++','Undefined reference (linker), missing headers, undeclared identifiers and similar compile errors, segmentation fault.','No frame parser.','Only a few common compiler errors have dedicated rules.'],
-['Git','Push rejected (non-fast-forward), authentication failures, merge conflicts, detached HEAD.','Text matching only.','No dedicated rules for other remote or rebase errors.'],
+['Git','Push rejected (non-fast-forward), authentication failures, merge conflicts, detached HEAD, not a git repository, branch without upstream.','Text matching only.','No dedicated rules for other remote or rebase errors.'],
+['Swift / iOS','Uncaught Objective-C and Swift exceptions (NSInvalidArgumentException and others), Swift fatal errors (index out of range, unexpected nil), EXC_BAD_ACCESS, EXC_BREAKPOINT and SIGABRT crash lines.','Text matching plus crash keyword classification. App crash reports from the device work.','This is not a symbolicator: addresses are not turned into function names. Use Xcode for full crash reports.'],
 ['Minecraft','Crash reports and logs for Fabric, Forge, NeoForge, Quilt, Paper, Spigot, Bukkit: LWJGL failures, Mixin failures, missing dependencies, Java version mismatch, Forge/NeoForge mod loading errors, OpenGL/GLFW failures, Paper/Spigot plugin load failures.','Extracts Minecraft/loader/Java versions, OS, mod list (Fabric crash report format), suspected mod from mixin config names and stack packages.','Mod list extraction is tuned to the Fabric crash report layout. A suspected mod is a hint, not proof.'],
 ['Generic logs','Any text containing an exception-style line or stack frames.','The whole log (up to 25 MB) is scanned in a background worker and shown in a virtualized viewer.','Logs with no recognizable error show a "no recognizable error" message.']];
 function vFormats(m){m.append(h('h1',{},'Supported formats'),h('p',{class:'mu'},'What CrashLens understands today. Anything not listed here is not claimed.'));FM.forEach(([n,e,p,l])=>m.append(h('details',{class:'pn'},h('summary',{},h('strong',{},n)),h('p',{},h('b',{},'Errors: '),e),h('p',{},h('b',{},'Parsing: '),p),h('p',{class:'mu'},h('b',{},'Limits: '),l))))}
-function vAbout(m){m.append(h('h1',{},'About CrashLens'),sec('Turn scary errors into understandable answers.',h('p',{},'CrashLens is an open-source developer tool designed to make technical errors easier to understand. It analyzes logs locally using deterministic parsers and pattern matching, with optional AI analysis planned for future versions.')),sec('Privacy',h('p',{},'Your logs are processed locally in your browser. Nothing is sent anywhere unless you turn on AI second opinion in Settings and press Send on a preview. Then only the excerpt you reviewed goes directly from your browser to the provider you chose. Uploaded files are read as text only and never executed. Log content is rendered as plain text, never as HTML.')),sec('Not built yet',h('p',{},'A CLI, a GitHub Action, and importing or exporting analysis files are not built yet.')))}
+function vAbout(m){m.append(h('h1',{},'About CrashLens'),sec('Turn scary errors into understandable answers.',h('p',{},'CrashLens is an open-source developer tool designed to make technical errors easier to understand. It analyzes logs locally using deterministic parsers and pattern matching, with an optional AI second opinion that can run fully offline on this device or on a local model server.')),sec('Privacy',h('p',{},'Your logs are processed locally in your browser or app. Nothing is sent anywhere unless you turn on AI second opinion in Settings and press Send on a preview. Then only the excerpt you reviewed goes directly from your device to the model or provider you chose. An on-device model needs no network at all. Uploaded files are read as text only and never executed. Log content is rendered as plain text, never as HTML.')),sec('Not built yet',h('p',{},'A CLI, a GitHub Action, and importing or exporting analysis files are not built yet.')))}
 /* Preview banner: shown everywhere except the production site, so this file is safe to merge into main. */
 if(location.hostname!=='crashlens.pages.dev')$('#beta').hidden=false;
 applyTheme();render();

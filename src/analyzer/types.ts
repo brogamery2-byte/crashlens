@@ -1,4 +1,4 @@
-export type Language = 'Java' | 'Python' | 'JavaScript' | 'C/C++' | 'Git' | 'Unknown';
+export type Language = 'Java' | 'Python' | 'JavaScript' | 'Swift' | 'C/C++' | 'Git' | 'Unknown';
 export interface StackFrame { language: string; file?: string; line?: number; column?: number; function?: string; className?: string; n: number }
 export interface ExcLine { n: number; name: string; msg: string; caused: boolean }
 export interface Mod { id: string; version: string }

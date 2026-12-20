@@ -12,7 +12,9 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](#contributing)
 [![Project On Hold](https://img.shields.io/badge/Project-On%20Hold-yellow)](#contributing)
 
-CrashLens is an open-source developer tool that takes error messages, stack traces and crash logs and explains what happened, why, and what to try. Analysis is deterministic (parsers and pattern matching) and runs entirely in your browser.
+CrashLens is an open-source developer tool that takes error messages, stack traces and crash logs and explains what happened, why, and what to try. Analysis is deterministic (parsers and pattern matching) and runs entirely in your browser or app.
+
+The `version/2.0-alpha` branch adds an iOS app (built with Capacitor, made for sideloading with SideStore), more error patterns (including Swift/iOS crashes), and AI second opinions that work offline with on-device models or local Ollama/LM Studio/llama.cpp servers.
 
 > Status: early version. The UI is a single static page (`index.html`); the analysis engine also exists as tested TypeScript modules in `src/`.
 
@@ -28,14 +30,16 @@ CrashLens is an open-source developer tool that takes error messages, stack trac
 - Stack trace parsing for Java, Python and JavaScript
 - Language and platform classification, including Minecraft detection
 - Minecraft details: Minecraft/loader/Java versions, OS, mod list (Fabric crash report format), suspected mod
-- 44 built-in error patterns with causes, fixes (difficulty, risk, copy-only commands) and official docs links where known
+- 65 built-in error patterns with causes, fixes (difficulty, risk, copy-only commands) and official docs links where known, including Swift/iOS crashes
 - Transparent confidence score with the evidence behind it
 - Evidence view with "Show in original log", plus a searchable log viewer
 - Local history (summaries by default; full logs only if you opt in), settings, light/dark theme
+- Optional AI second opinion that can run fully offline: an on-device model (WebLLM/WebGPU, weights downloaded once) or a local OpenAI-compatible server (Ollama, LM Studio, llama.cpp)
+- iOS app for sideloading with SideStore
 
 ## Supported errors
 
-Java (NoClassDefFoundError, ClassNotFoundException, NullPointerException, OutOfMemoryError, StackOverflowError, UnsupportedClassVersionError, IllegalArgument/IllegalState/UnsupportedOperation/ClassCast/ArrayIndexOutOfBounds), Python (ModuleNotFoundError, ImportError, KeyError, IndexError, AttributeError, FileNotFoundError, ValueError, TypeError), JavaScript/Node.js (TypeError, ReferenceError, SyntaxError, invalid JSON, call stack overflow, unhandled rejections, module resolution, ESM/CommonJS conflicts, npm ERESOLVE and EACCES), TypeScript compiler errors, Git (push rejected, authentication, merge conflicts, detached HEAD), C/C++ (undefined reference, missing headers, undeclared identifiers, segfault), Minecraft (LWJGL, Mixin, dependencies, Java version, Forge/NeoForge loading, OpenGL/GLFW, Paper/Spigot plugins). Other exceptions get a generic explanation. See the in-app "Supported formats" page for limits.
+Java (NoClassDefFoundError, ClassNotFoundException, NullPointerException, OutOfMemoryError, StackOverflowError, UnsupportedClassVersionError, IllegalArgument/IllegalState/UnsupportedOperation/ClassCast/ArrayIndexOutOfBounds), Python (ModuleNotFoundError, ImportError, KeyError, IndexError, AttributeError, FileNotFoundError, ValueError, TypeError), JavaScript/Node.js (TypeError, ReferenceError, SyntaxError, invalid JSON, call stack overflow, unhandled rejections, module resolution, ESM/CommonJS conflicts, npm ERESOLVE and EACCES), TypeScript compiler errors, Node.js (ENOENT, EADDRINUSE, ECONNREFUSED, CORS blocks, failed fetch, X is not a function), Python (ZeroDivisionError, PermissionError, MemoryError, RecursionError, JSONDecodeError, ConnectionError/TimeoutError), Java (NumberFormatException, ConcurrentModificationException, DateTimeParseException), Git (push rejected, authentication, merge conflicts, detached HEAD, not a repository, branch without upstream), Swift/iOS (uncaught exceptions, Swift fatal errors, EXC_BAD_ACCESS, EXC_BREAKPOINT, SIGABRT), C/C++ (undefined reference, missing headers, undeclared identifiers, segfault), Minecraft (LWJGL, Mixin, dependencies, Java version, Forge/NeoForge loading, OpenGL/GLFW, Paper/Spigot plugins). Other exceptions get a generic explanation. See the in-app "Supported formats" page for limits.
 
 ## Run it
 
@@ -49,6 +53,48 @@ npm run preview   # serve the production build
 The UI uses ES modules, so opening `index.html` directly from disk no longer works; use the dev server or a build.
 
 **Hosting (Cloudflare Pages, Netlify, GitHub Pages):** build command `npm run build`, output directory `dist`. If the host's default Node version is old, set `NODE_VERSION=22`.
+
+## iOS app (SideStore)
+
+The iOS app wraps the same web build with Capacitor. It is in `ios/` and uses the bundle ID `dev.crashlens.app`.
+
+**Build an unsigned IPA with GitHub Actions (no Mac needed).** Push to a `version/**` branch or run the **iOS unsigned IPA** workflow by hand. It builds on a macOS runner and uploads `CrashLens-unsigned.ipa` as an artifact. SideStore signs the app on the device with your own Apple ID, so no certificates or Apple Developer account are needed here.
+
+**Install with SideStore:**
+
+1. Download `CrashLens-unsigned.ipa` from the workflow run.
+2. Open SideStore, tap the plus button, and pick the IPA.
+3. SideStore signs and installs it. The first install also installs SideStore's VPN helper for refreshes.
+
+**Build on a Mac (Xcode 16 or newer):**
+
+```
+npm install
+npm run ios:sync    # builds the web app and copies it into ios/
+open ios/App/App.xcodeproj
+```
+
+On a Mac you can also make an unsigned IPA for SideStore without Xcode's UI:
+
+```
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+  CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+zip -qry CrashLens-unsigned.ipa Payload
+```
+
+Notes: the iOS deployment target is iOS 16.0. The app allows plain http in the WebView only so it can reach a local model server on your network; iOS asks for local network permission the first time you use one. On a phone `localhost` means the phone itself, so enter your computer's local IP address (for example `http://192.168.1.20:11434/v1`).
+
+## Offline AI models
+
+AI second opinion is still off by default. In Settings you can choose:
+
+- **On-device model (offline, no key):** runs a small model inside the app with WebGPU (WebLLM). The weights are downloaded once and kept on the device; after that it needs no network. Includes a small fast model, a recommended 1.5B coder model, and a DeepSeek R1 thinking model that shows its reasoning. Needs WebGPU and free storage.
+- **OpenAI-compatible local server:** Ollama, LM Studio or llama.cpp on the same device or on your local network. Pick a preset, enter the base URL, and leave the key empty. For Ollama, allow the app origin with `OLLAMA_ORIGINS` if it blocks browser requests.
+- **Cloud providers:** Anthropic, Google Gemini, or a hosted OpenAI-compatible API with your own key.
+
+All choices keep the same safety rule: nothing is sent or generated until you review the preview excerpt.
 
 ## Development
 
@@ -74,10 +120,13 @@ src/analyzer/         the engine as TypeScript modules (the only copy)
   analyze.ts          the pipeline
   normalize.ts        line normalization and log reduction
   index.ts            public API and RuleBasedAnalyzer (AnalysisProvider)
-src/ai/                optional bring-your-own-key AI second opinion
+src/ai/                optional AI second opinion
   redact.ts           masks emails, user folders, IPs, key-shaped strings
   prompt.ts           builds the excerpt that would be sent (never the full log)
-  providers.ts        Anthropic, Google Gemini and OpenAI-compatible adapters
+  providers.ts        Anthropic, Google Gemini and OpenAI-compatible adapters, local server URL rules
+  ondevice.ts         offline on-device model (WebLLM/WebGPU), lazy loaded
+capacitor.config.json Capacitor iOS app config
+ios/                  native Xcode project (Capacitor), iOS 16+
 src/samples.ts        example inputs
 tests/                Vitest tests for the engine
 ```
@@ -88,11 +137,12 @@ The UI and tests share the same engine code. The UI layer itself has no automate
 
 Logs are processed locally. Nothing is uploaded. Uploaded files are read as text and never executed, and log content is rendered as plain text. Commands in suggested fixes are only displayed for you to copy.
 
-**Optional AI second opinion (off by default).** In Settings you can turn on an "Ask AI" button and connect your own key for Anthropic, Google Gemini, or any OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, local Ollama). Nothing is sent until you press Send on a preview that shows the exact text:
+**Optional AI second opinion (off by default).** In Settings you can turn on an "Ask AI" button and choose an on-device offline model, a local OpenAI-compatible server (Ollama, LM Studio, llama.cpp), or a cloud provider with your own key (Anthropic, Google Gemini, OpenAI, OpenRouter, Groq). Nothing is sent or generated until you press Send on a preview that shows the exact text:
 
 - Only a short summary, a few evidence lines and the top stack frames are included. The full log is never sent.
 - Emails, user folder names, IP addresses and key-shaped strings are masked first. This is best effort, which is why you review the preview.
-- Requests go directly from your browser to the provider. CrashLens has no server and never sees your key.
+- Requests go directly from your browser or app to the provider or local model server. CrashLens has no server and never sees your key. With an on-device model, the excerpt is not sent anywhere.
+- The on-device model weights are downloaded once from the model host and kept on the device; later runs are offline.
 - The key stays in memory and disappears when you close the tab, unless you tick "Remember the key on this device" (stored unencrypted in the browser).
 - The answer is shown as plain text, labeled as AI-generated, and nothing in it is ever executed.
 - Some providers may block direct browser requests (CORS). Use "Test connection" in Settings to check.
@@ -112,6 +162,8 @@ A fixed-weight sum of evidence: exception found +25, specific pattern +25, known
 - [x] Analyzer split into TypeScript modules with Vitest tests and CI (typecheck, test, build)
 - [x] UI wired to the TypeScript modules (Vite)
 - [ ] Convert the UI script to TypeScript, add UI tests, ESLint and Prettier
+- [x] iOS app (Capacitor) with unsigned IPA workflow for SideStore
+- [x] Offline AI: on-device WebLLM model and local Ollama/LM Studio/llama.cpp support
 - [ ] More patterns (merge conflicts, ESM/CommonJS, compiler errors)
 - [x] Web Worker parsing and a virtualized viewer for very large logs
 - [x] Optional AI second opinion with your own API key (off by default)

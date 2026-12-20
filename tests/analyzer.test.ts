@@ -91,6 +91,106 @@ describe('samples and large logs', () => {
 
 const CASES: [string, string, string][] = [
  [
+  "Python ZeroDivisionError",
+  "Traceback (most recent call last):\n  File \"calc.py\", line 7, in <module>\n    ratio = total / count\nZeroDivisionError: division by zero\n",
+  "py-zero"
+ ],
+ [
+  "Python PermissionError",
+  "Traceback (most recent call last):\n  File \"a.py\", line 1, in <module>\nPermissionError: [Errno 13] Permission denied: '/etc/hosts'\n",
+  "py-perm"
+ ],
+ [
+  "Python MemoryError",
+  "Traceback (most recent call last):\n  File \"a.py\", line 1, in <module>\nMemoryError\n",
+  "py-mem"
+ ],
+ [
+  "Python RecursionError",
+  "Traceback (most recent call last):\n  File \"a.py\", line 3, in f\n    return f()\nRecursionError: maximum recursion depth exceeded\n",
+  "py-recursion"
+ ],
+ [
+  "Python JSONDecodeError",
+  "Traceback (most recent call last):\n  File \"a.py\", line 2, in <module>\n    data = json.loads(text)\njson.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n",
+  "py-json"
+ ],
+ [
+  "Python ConnectionRefusedError",
+  "Traceback (most recent call last):\n  File \"a.py\", line 4, in <module>\nConnectionRefusedError: [Errno 111] Connection refused\n",
+  "py-conn"
+ ],
+ [
+  "Java NumberFormatException",
+  "Exception in thread \"main\" java.lang.NumberFormatException: For input string: \"abc\"\n\tat com.a.B.c(B.java:1)\n",
+  "java-number"
+ ],
+ [
+  "Java ConcurrentModificationException",
+  "java.util.ConcurrentModificationException\n\tat java.base/java.util.ArrayList$Itr.checkForComodification(ArrayList.java:1096)\n",
+  "java-concurrent"
+ ],
+ [
+  "Java DateTimeParseException",
+  "java.time.format.DateTimeParseException: Text '2024-13-40' could not be parsed\n\tat java.base/java.time.format.DateTimeFormatter.parseResolved0(DateTimeFormatter.java:1995)\n",
+  "java-time"
+ ],
+ [
+  "Node ENOENT",
+  "Error: ENOENT: no such file or directory, open '/app/config.json'\n    at Object.openSync (node:fs:573:18)\n",
+  "node-enoent"
+ ],
+ [
+  "Node EADDRINUSE",
+  "Error: listen EADDRINUSE: address already in use :::3000\n    at Server.setupListenHandle (node:net:1839:16)\n",
+  "node-eaddr"
+ ],
+ [
+  "Node ECONNREFUSED",
+  "Error: connect ECONNREFUSED 127.0.0.1:5432\n    at TCPConnectWrap.afterConnect (node:net:1635:16)\n",
+  "node-econn"
+ ],
+ [
+  "CORS blocked request",
+  "Access to fetch at 'https://api.example.com/data' from origin 'http://localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.\n",
+  "js-cors"
+ ],
+ [
+  "Fetch failed",
+  "TypeError: Failed to fetch\n    at load (/app/src/api.js:12:9)\n",
+  "js-fetch"
+ ],
+ [
+  "X is not a function",
+  "TypeError: user.save is not a function\n    at handleSave (/app/src/user.js:30:11)\n",
+  "js-notfn"
+ ],
+ [
+  "Git not a repository",
+  "fatal: not a git repository (or any of the parent directories): .git\n",
+  "git-notrepo"
+ ],
+ [
+  "Git branch without upstream",
+  "fatal: The current branch feature has no upstream branch.\nTo push the current branch and set the remote as upstream, use\n\n    git push --set-upstream origin feature\n",
+  "git-upstream"
+ ],
+ [
+  "iOS uncaught exception",
+  "*** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: '-[__NSCFString objectForKey:]: unrecognized selector sent to instance 0x600001234567'\n",
+  "ios-exception"
+ ],
+ [
+  "Swift fatal error",
+  "Swift/ContiguousArrayBuffer.swift:690: Fatal error: Index out of range\n",
+  "ios-swift-fatal"
+ ],
+ [
+  "iOS EXC_BAD_ACCESS crash",
+  "Exception Type:  EXC_BAD_ACCESS (SIGSEGV)\nException Subtype: KERN_INVALID_ADDRESS at 0x0000000000000010\n",
+  "ios-badaccess"
+ ],
+ [
   "git merge conflict",
   "Auto-merging app.js\nCONFLICT (content): Merge conflict in app.js\nAutomatic merge failed; fix conflicts and then commit the result.\n",
   "git-conflict"

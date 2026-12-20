@@ -1,0 +1,12 @@
+{
+  "appId": "dev.crashlens.app",
+  "appName": "CrashLens",
+  "webDir": "dist",
+  "server": {
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "allowsLinkPreview": false
+  }
+}

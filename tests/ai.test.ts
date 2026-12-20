@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/analyzer/index.js';
-import { type AiConfig, type FetchLike, SYSTEM_PROMPT, askAi, buildPayload, buildRequest, parseResponse, redact, validateConfig } from '../src/ai/index.js';
+import { BASE_URL_PRESETS, type AiConfig, type FetchLike, ON_DEVICE_MODELS, SYSTEM_PROMPT, askAi, askOnDevice, buildPayload, buildRequest, clearOnDeviceCache, loadOnDeviceModel, onDeviceSupport, parseResponse, redact, splitThinking, toChatMessages, validateConfig } from '../src/ai/index.js';
+import type { OnDeviceEngine } from '../src/ai/index.js';
 
 describe('redact', () => {
   it('hides emails, user folders and IPs but keeps versions and class names', () => {
@@ -91,6 +92,71 @@ describe('validateConfig', () => {
     expect(oc('https://api.openai.com/v1')).toBeNull();
     expect(oc('http://localhost:11434/v1', '')).toBeNull();
     expect(oc('')).toContain('base URL');
+  });
+  it('accepts offline model servers on localhost and the private home network only', () => {
+    const oc = (baseUrl: string) => validateConfig(cfg({ provider: 'openai-compatible', baseUrl, apiKey: '' }));
+    expect(oc('http://localhost:1234/v1')).toBeNull();
+    expect(oc('http://localhost:8080/v1')).toBeNull();
+    expect(oc('http://192.168.1.20:11434/v1')).toBeNull();
+    expect(oc('http://10.0.0.5:1234/v1')).toBeNull();
+    expect(oc('http://172.16.0.9:11434/v1')).toBeNull();
+    expect(oc('http://macbook.local:11434/v1')).toBeNull();
+    expect(oc('http://192.169.1.20:11434/v1')).toContain('https://');
+    expect(oc('http://8.8.8.8:11434/v1')).toContain('https://');
+    expect(BASE_URL_PRESETS.some(([, u]) => u === 'http://localhost:11434/v1')).toBe(true);
+    expect(BASE_URL_PRESETS.some(([n, u]) => n === 'LM Studio' && u.startsWith('http://localhost'))).toBe(true);
+  });
+});
+
+describe('on-device model (offline)', () => {
+  it('lists known WebLLM models including a thinking model', () => {
+    expect(ON_DEVICE_MODELS.length).toBeGreaterThanOrEqual(3);
+    expect(ON_DEVICE_MODELS.some((m) => m.id === 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC')).toBe(true);
+    expect(ON_DEVICE_MODELS.some((m) => /DeepSeek-R1/.test(m.id) && /thinking/i.test(m.label))).toBe(true);
+  });
+  it('maps the request to chat messages and keeps the untrusted-data warning', () => {
+    const msgs = toChatMessages(req);
+    expect(msgs[0]).toEqual({ role: 'system', content: 'SYS' });
+    expect(msgs[1]).toEqual({ role: 'user', content: 'USER' });
+  });
+  it('separates reasoning from the final answer', () => {
+    expect(splitThinking('<think>compare frames\ncheck java</think>\nThe cause is X.')).toEqual({ thinking: 'compare frames\ncheck java', answer: 'The cause is X.' });
+    expect(splitThinking('Plain answer.').answer).toBe('Plain answer.');
+    expect(splitThinking('Plain answer.').thinking).toBe('');
+  });
+  it('calls the local engine and returns the answer', async () => {
+    let seen: unknown = null;
+    const engine: OnDeviceEngine = {
+      chat: { completions: { create: async (o) => { seen = o; return { choices: [{ message: { content: '<think>hmm</think>Try step 1.' } }] }; } } },
+    };
+    expect(await askOnDevice(engine, req)).toBe('Try step 1.');
+    expect((seen as { messages: { role: string }[] }).messages[1]?.role).toBe('user');
+  });
+  it('reports an empty on-device answer as an error', async () => {
+    const engine: OnDeviceEngine = { chat: { completions: { create: async () => ({ choices: [{ message: { content: '<think>only thinking</think>' } }] }) } } };
+    await expect(askOnDevice(engine, req)).rejects.toThrow('empty answer');
+  });
+  it('loads a model once and reuses it, and retries after a failure', async () => {
+    clearOnDeviceCache();
+    let loads = 0;
+    const fake = async (): Promise<OnDeviceEngine> => { loads++; return { chat: { completions: { create: async () => ({ choices: [] }) } } }; };
+    const a = await loadOnDeviceModel('test-model', undefined, fake);
+    const b = await loadOnDeviceModel('test-model', undefined, fake);
+    expect(a).toBe(b);
+    expect(loads).toBe(1);
+    const failing = async (): Promise<OnDeviceEngine> => { throw new Error('no download'); };
+    await expect(loadOnDeviceModel('broken-model', undefined, failing)).rejects.toThrow('no download');
+    let retried = 0;
+    const good = async (): Promise<OnDeviceEngine> => { retried++; return fake(); };
+    await loadOnDeviceModel('broken-model', undefined, good);
+    await loadOnDeviceModel('broken-model', undefined, good);
+    expect(retried).toBe(1);
+    clearOnDeviceCache();
+  });
+  it('explains when WebGPU is missing', () => {
+    const s = onDeviceSupport();
+    expect(s.ok).toBe(false);
+    expect(s.reason).toContain('WebGPU');
   });
 });
 
