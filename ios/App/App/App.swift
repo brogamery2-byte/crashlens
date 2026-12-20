@@ -1,20 +1,23 @@
 import SwiftUI
-import Capacitor
 
 @main
-struct CapacitorApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+struct CrashLensApp: App {
+    @StateObject private var model = AppModel()
 
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
-                .ignoresSafeArea()
-                .onOpenURL { url in
-                    SceneDelegateProxy.shared.handle(openURL: url)
-                }
-                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    SceneDelegateProxy.shared.handle(userActivity: activity)
-                }
+            ContentView()
+                .environmentObject(model)
+                .tint(Palette.accent)
+                .preferredColorScheme(colorScheme)
+        }
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch model.settings.theme {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
         }
     }
 }

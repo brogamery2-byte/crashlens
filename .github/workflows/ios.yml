@@ -1,6 +1,6 @@
 name: iOS unsigned IPA
 
-# Builds an unsigned .ipa for sideloading with SideStore, AltStore, Sideloadly or TrollStore.
+# Builds an unsigned .ipa of the native SwiftUI app for sideloading with SideStore, AltStore or Sideloadly.
 # SideStore signs the app on the device with your own Apple ID; no certificates are needed here.
 on:
   push:
@@ -10,15 +10,11 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm run build
-      - run: npx cap sync ios
+      - name: Show Xcode version
+        run: xcode-select -p && xcodebuild -version
       - name: Build the app without code signing
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \

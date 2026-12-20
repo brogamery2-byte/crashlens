@@ -44,10 +44,6 @@ details{margin:8px 0}summary{cursor:pointer;min-height:32px}
 label.chkl{display:flex;gap:10px;align-items:flex-start;min-height:40px;padding:4px 0}label.chkl input{margin-top:5px;width:18px;height:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:520px){dl{grid-template-columns:1fr}dd{margin-bottom:6px}.logo span{display:none}}
-#beta{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#f59e0b;color:#1a1100;font-weight:600;text-align:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:2px solid #b45309}
-#beta[hidden]{display:none}
-main{padding-bottom:72px}
-#toast{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 
 /* Long unbroken tokens (class names, paths) must wrap instead of widening the page on phones. */
 p,li,dd,summary{overflow-wrap:anywhere}

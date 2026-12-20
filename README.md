@@ -14,7 +14,7 @@
 
 CrashLens is an open-source developer tool that takes error messages, stack traces and crash logs and explains what happened, why, and what to try. Analysis is deterministic (parsers and pattern matching) and runs entirely in your browser or app.
 
-The `version/2.0-alpha` branch adds an iOS app (built with Capacitor, made for sideloading with SideStore), more error patterns (including Swift/iOS crashes), and AI second opinions that work offline with on-device models or local Ollama/LM Studio/llama.cpp servers.
+The `version/2.0-alpha` branch adds a native iOS app (SwiftUI with Liquid Glass, made for sideloading with SideStore), more error patterns (including Swift/iOS crashes), and AI second opinions that work offline with Apple's on-device model or local Ollama/LM Studio/llama.cpp servers.
 
 > Status: early version. The UI is a single static page (`index.html`); the analysis engine also exists as tested TypeScript modules in `src/`.
 
@@ -34,8 +34,8 @@ The `version/2.0-alpha` branch adds an iOS app (built with Capacitor, made for s
 - Transparent confidence score with the evidence behind it
 - Evidence view with "Show in original log", plus a searchable log viewer
 - Local history (summaries by default; full logs only if you opt in), settings, light/dark theme
-- Optional AI second opinion that can run fully offline: an on-device model (WebLLM/WebGPU, weights downloaded once) or a local OpenAI-compatible server (Ollama, LM Studio, llama.cpp)
-- iOS app for sideloading with SideStore
+- Optional AI second opinion that can run fully offline: Apple's built-in on-device model (iOS 26+) or a local OpenAI-compatible server (Ollama, LM Studio, llama.cpp); the web version also offers a WebGPU model (WebLLM)
+- Native iOS app (SwiftUI + Liquid Glass) for sideloading with SideStore
 
 ## Supported errors
 
@@ -56,9 +56,9 @@ The UI uses ES modules, so opening `index.html` directly from disk no longer wor
 
 ## iOS app (SideStore)
 
-The iOS app wraps the same web build with Capacitor. It is in `ios/` and uses the bundle ID `dev.crashlens.app`.
+The iOS app is a native SwiftUI app (no WebView, no Capacitor). It is in `ios/` and uses the bundle ID `dev.crashlens.app`. It has the same analyzer and error patterns, a Liquid Glass interface on iOS 26 (and frosted glass cards on iOS 16–18), and offline AI through Apple's built-in Foundation Models model.
 
-**Build an unsigned IPA with GitHub Actions (no Mac needed).** Push to a `version/**` branch or run the **iOS unsigned IPA** workflow by hand. It builds on a macOS runner and uploads `CrashLens-unsigned.ipa` as an artifact. SideStore signs the app on the device with your own Apple ID, so no certificates or Apple Developer account are needed here.
+**Build an unsigned IPA with GitHub Actions (no Mac needed).** Push to a `version/**` branch or run the **iOS unsigned IPA** workflow by hand. It builds on a macOS 26 runner with Xcode 26 and uploads `CrashLens-unsigned.ipa` as an artifact. SideStore signs the app on the device with your own Apple ID, so no certificates or Apple Developer account are needed here.
 
 **Install with SideStore:**
 
@@ -66,13 +66,13 @@ The iOS app wraps the same web build with Capacitor. It is in `ios/` and uses th
 2. Open SideStore, tap the plus button, and pick the IPA.
 3. SideStore signs and installs it. The first install also installs SideStore's VPN helper for refreshes.
 
-**Build on a Mac (Xcode 16 or newer):**
+**Build on a Mac (Xcode 26 or newer):**
 
 ```
-npm install
-npm run ios:sync    # builds the web app and copies it into ios/
 open ios/App/App.xcodeproj
 ```
+
+The analyzer, patterns and AI code live in `ios/App/App/*.swift`. `ios/App/App/Patterns.swift` is generated from `src/analyzer/patterns.ts`; keep both in sync when you add a rule.
 
 On a Mac you can also make an unsigned IPA for SideStore without Xcode's UI:
 
@@ -84,13 +84,13 @@ mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/App.app Payload/
 zip -qry CrashLens-unsigned.ipa Payload
 ```
 
-Notes: the iOS deployment target is iOS 16.0. The app allows plain http in the WebView only so it can reach a local model server on your network; iOS asks for local network permission the first time you use one. On a phone `localhost` means the phone itself, so enter your computer's local IP address (for example `http://192.168.1.20:11434/v1`).
+Notes: the iOS deployment target is iOS 16.0. The app uses the local network only to reach a local model server on your network; iOS asks for local network permission the first time you use one. Plain http is allowed only for localhost and private network addresses. On a phone `localhost` means the phone itself, so enter your computer's local IP address (for example `http://192.168.1.20:11434/v1`).
 
 ## Offline AI models
 
 AI second opinion is still off by default. In Settings you can choose:
 
-- **On-device model (offline, no key):** runs a small model inside the app with WebGPU (WebLLM). The weights are downloaded once and kept on the device; after that it needs no network. Includes a small fast model, a recommended 1.5B coder model, and a DeepSeek R1 thinking model that shows its reasoning. Needs WebGPU and free storage.
+- **On-device model (offline, no key):** in the iOS app, runs Apple's built-in model (Foundation Models, iOS 26 or later with Apple Intelligence). No download, no key, no network. In the web version, runs a small model in the browser with WebGPU (WebLLM); the weights are downloaded once and kept on the device.
 - **OpenAI-compatible local server:** Ollama, LM Studio or llama.cpp on the same device or on your local network. Pick a preset, enter the base URL, and leave the key empty. For Ollama, allow the app origin with `OLLAMA_ORIGINS` if it blocks browser requests.
 - **Cloud providers:** Anthropic, Google Gemini, or a hosted OpenAI-compatible API with your own key.
 
@@ -125,8 +125,7 @@ src/ai/                optional AI second opinion
   prompt.ts           builds the excerpt that would be sent (never the full log)
   providers.ts        Anthropic, Google Gemini and OpenAI-compatible adapters, local server URL rules
   ondevice.ts         offline on-device model (WebLLM/WebGPU), lazy loaded
-capacitor.config.json Capacitor iOS app config
-ios/                  native Xcode project (Capacitor), iOS 16+
+ios/                  native SwiftUI Xcode project, iOS 16+ (Liquid Glass on iOS 26)
 src/samples.ts        example inputs
 tests/                Vitest tests for the engine
 ```
@@ -162,7 +161,7 @@ A fixed-weight sum of evidence: exception found +25, specific pattern +25, known
 - [x] Analyzer split into TypeScript modules with Vitest tests and CI (typecheck, test, build)
 - [x] UI wired to the TypeScript modules (Vite)
 - [ ] Convert the UI script to TypeScript, add UI tests, ESLint and Prettier
-- [x] iOS app (Capacitor) with unsigned IPA workflow for SideStore
+- [x] Native iOS app (SwiftUI + Liquid Glass) with unsigned IPA workflow for SideStore
 - [x] Offline AI: on-device WebLLM model and local Ollama/LM Studio/llama.cpp support
 - [ ] More patterns (merge conflicts, ESM/CommonJS, compiler errors)
 - [x] Web Worker parsing and a virtualized viewer for very large logs
