@@ -507,7 +507,10 @@ struct AISectionView: View {
 
     private var introText: String {
         if provider == .onDevice {
-            return "Runs Apple's built-in model on this device. No network, no key. Review the excerpt first."
+            if OnDeviceAI.appleModelAvailable {
+                return "Runs Apple's built-in model on this device. No network, no key. Review the excerpt first."
+            }
+            return "Runs CrashLens's built-in offline model on this device. No network, no key, and no Apple Intelligence needed. Review the excerpt first."
         }
         return "Sends a short, redacted summary to \(label) for a second opinion. You review it first."
     }

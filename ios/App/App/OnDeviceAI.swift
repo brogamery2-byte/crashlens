@@ -3,50 +3,72 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Offline, on-device AI that uses Apple's built-in system model (Foundation Models, iOS 26+).
-/// No download, no key, and no network. On devices without it, the user can still use a local
-/// Ollama / LM Studio / llama.cpp server or a cloud provider.
+/// Offline AI that runs on this device. It uses Apple's built-in system model (Foundation Models, iOS 26+,
+/// with Apple Intelligence) when available. On every other phone or iPad it uses CrashLens's built-in
+/// offline model, which needs no download, no key, no network and no Apple Intelligence.
+/// The user can also use a local Ollama / LM Studio / llama.cpp server or a cloud provider.
 enum OnDeviceAI {
-    static func status() -> (ok: Bool, reason: String?) {
+    /// True when Apple's system model is usable on this device.
+    static var appleModelAvailable: Bool { appleStatus().ok }
+
+    /// Status of Apple's system model only.
+    static func appleStatus() -> (ok: Bool, reason: String?) {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
                 return (true, nil)
             case .unavailable(.deviceNotEligible):
-                return (false, "This device cannot run the built-in on-device model. Use a local Ollama/LM Studio server or a cloud provider instead.")
+                return (false, "This device cannot run Apple's built-in model.")
             case .unavailable(.appleIntelligenceNotEnabled):
-                return (false, "Turn on Apple Intelligence in Settings to use the on-device model. You can also use a local Ollama/LM Studio server or a cloud provider.")
+                return (false, "Apple Intelligence is turned off in Settings.")
             case .unavailable(.modelNotReady):
-                return (false, "The on-device model is still getting ready. Try again in a moment.")
+                return (false, "Apple's built-in model is still getting ready.")
             case .unavailable:
-                return (false, "The on-device model is not available on this device right now.")
+                return (false, "Apple's built-in model is not available right now.")
             @unknown default:
-                return (false, "The on-device model is not available on this device right now.")
+                return (false, "Apple's built-in model is not available right now.")
             }
         }
         #endif
-        return (false, "On-device AI needs iOS 26 or later with Apple Intelligence. Update iOS, or use a local Ollama/LM Studio server or a cloud provider.")
+        return (false, "This device needs iOS 26 or later with Apple Intelligence to run Apple's model.")
+    }
+
+    /// The on-device provider always works: it falls back to the built-in offline model.
+    static func status() -> (ok: Bool, reason: String?) {
+        (true, nil)
+    }
+
+    /// Short description shown in the app for what will answer.
+    static func modelLabel() -> String {
+        appleModelAvailable ? "Apple's built-in language model" : BuiltInOfflineModel.label
     }
 
     static func ask(system: String, user: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            let session = LanguageModelSession(instructions: system)
-            do {
-                let response = try await session.respond(to: user)
-                let answer = splitThinking(response.content).answer
-                if answer.isEmpty {
-                    throw AIError.message("The on-device model returned an empty answer. Try again.")
+            let s = appleStatus()
+            if s.ok {
+                let session = LanguageModelSession(instructions: system)
+                do {
+                    let response = try await session.respond(to: user)
+                    let answer = splitThinking(response.content).answer
+                    if answer.isEmpty {
+                        throw AIError.message("The on-device model returned an empty answer. Try again.")
+                    }
+                    return answer
+                } catch let e as AIError {
+                    throw e
+                } catch {
+                    throw AIError.message("The on-device model failed: \(error.localizedDescription)")
                 }
-                return answer
-            } catch let e as AIError {
-                throw e
-            } catch {
-                throw AIError.message("The on-device model failed: \(error.localizedDescription)")
             }
         }
         #endif
-        throw AIError.message(status().reason ?? "On-device AI is not available.")
+        let answer = BuiltInOfflineModel.ask(system: system, user: user)
+        if answer.isEmpty {
+            throw AIError.message("The offline model returned an empty answer. Try again.")
+        }
+        return answer
     }
 }

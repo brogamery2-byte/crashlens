@@ -35,7 +35,13 @@ export function redact(input: string): Redacted {
   return { text, counts };
 }
 
+const REDACTION_ORDER = ['secrets', 'emails', 'user folders', 'IP addresses', 'long hex ids'];
+
 export function describeRedactions(counts: RedactionCounts): string {
-  const parts = Object.entries(counts).map(([k, n]) => `${n} ${k}`);
+  const keys = [
+    ...REDACTION_ORDER.filter((k) => counts[k]),
+    ...Object.keys(counts).filter((k) => !REDACTION_ORDER.includes(k) && counts[k]).sort(),
+  ];
+  const parts = keys.map((k) => `${counts[k]} ${k}`);
   return parts.length ? `Hidden before sending: ${parts.join(', ')}.` : 'Nothing matched the privacy filters.';
 }

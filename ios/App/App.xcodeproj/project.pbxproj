@@ -19,6 +19,7 @@
 		AA000000000000000000010A /* ResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010A /* ResultView.swift */; };
 		AA000000000000000000010B /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010B /* HistoryView.swift */; };
 		AA000000000000000000010C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010C /* SettingsView.swift */; };
+		AA000000000000000000010D /* OfflineModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010D /* OfflineModel.swift */; };
 		AA0000000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000201 /* Assets.xcassets */; };
 		AA0000000000000000000202 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000202 /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -37,6 +38,7 @@
 		BB000000000000000000010A /* ResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultView.swift; sourceTree = "<group>"; };
 		BB000000000000000000010B /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		BB000000000000000000010C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		BB000000000000000000010D /* OfflineModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineModel.swift; sourceTree = "<group>"; };
 		BB0000000000000000000201 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0000000000000000000202 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		BB0000000000000000000203 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -76,6 +78,7 @@
 				BB000000000000000000010A /* ResultView.swift */,
 				BB000000000000000000010B /* HistoryView.swift */,
 				BB000000000000000000010C /* SettingsView.swift */,
+				BB000000000000000000010D /* OfflineModel.swift */,
 				BB0000000000000000000201 /* Assets.xcassets */,
 				CC0000000000000000000202 /* LaunchScreen.storyboard */,
 				BB0000000000000000000203 /* Info.plist */,
@@ -174,6 +177,7 @@
 				AA000000000000000000010A /* ResultView.swift in Sources */,
 				AA000000000000000000010B /* HistoryView.swift in Sources */,
 				AA000000000000000000010C /* SettingsView.swift in Sources */,
+				AA000000000000000000010D /* OfflineModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

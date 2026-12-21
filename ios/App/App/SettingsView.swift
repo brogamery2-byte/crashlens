@@ -49,7 +49,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("AI second opinion (offline or online)").font(.subheadline)
                     Text(model.settings.aiOn
-                         ? "ON: an Ask AI button appears on results. Choose the on-device model, a local Ollama/LM Studio server, or a cloud provider. Nothing is sent until you review a preview and press Send."
+                         ? "ON: an Ask AI button appears on results. Choose the on-device model (works offline on every device), a local Ollama/LM Studio server, or a cloud provider. Nothing is sent until you review a preview and press Send."
                          : "OFF (default). Nothing is ever sent anywhere.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -80,17 +80,19 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var onDevicePanel: some View {
-        let status = OnDeviceAI.status()
-        Text("Runs Apple's built-in language model on this device (Foundation Models). No download, no key, no account, and nothing leaves the device. It needs iOS 26 or later with Apple Intelligence turned on.")
+        let apple = OnDeviceAI.appleStatus()
+        Text("Runs offline on this device. No download, no key, no account, and nothing leaves the device. On iOS 26 or later with Apple Intelligence, Apple's built-in language model writes the answer. On every other phone and tablet, CrashLens's built-in offline model writes the answer from the rule-based analysis.")
             .font(.footnote).foregroundStyle(.secondary)
-        if status.ok {
-            Label("On-device model is ready. It works with no network.", systemImage: "checkmark.seal.fill")
+        if apple.ok {
+            Label("Apple's built-in model is ready. It works with no network.", systemImage: "checkmark.seal.fill")
                 .font(.footnote)
                 .foregroundStyle(Palette.green)
         } else {
-            Label(status.reason ?? "On-device model is not available.", systemImage: "exclamationmark.triangle.fill")
+            Label("Using the built-in offline model. It works on this device with no network.", systemImage: "checkmark.seal.fill")
                 .font(.footnote)
-                .foregroundStyle(Palette.amber)
+                .foregroundStyle(Palette.green)
+            Text("\(apple.reason ?? "Apple's built-in model is not available.") The built-in offline model explains the rule-based findings and needs no download.")
+                .font(.caption).foregroundStyle(.secondary)
             Text("Tip: choose OpenAI-compatible below to use a local Ollama, LM Studio or llama.cpp server on your computer or home network.")
                 .font(.caption).foregroundStyle(.secondary)
         }

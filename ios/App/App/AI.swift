@@ -247,8 +247,8 @@ func describeRedactions(_ counts: [String: Int]) -> String {
     for k in order {
         if let n = counts[k], n > 0 { parts.append("\(n) \(k)") }
     }
-    for (k, n) in counts where !order.contains(k) && n > 0 {
-        parts.append("\(n) \(k)")
+    for k in counts.keys.sorted() where !order.contains(k) {
+        if let n = counts[k], n > 0 { parts.append("\(n) \(k)") }
     }
     return parts.isEmpty ? "Nothing matched the privacy filters." : "Hidden before sending: \(parts.joined(separator: ", "))."
 }
@@ -320,10 +320,12 @@ func splitThinking(_ raw: String) -> (thinking: String, answer: String) {
     if let re = try? NSRegularExpression(pattern: "<think>([\\s\\S]*?)</think>", options: [.caseInsensitive]) {
         let ns = text as NSString
         let matches = re.matches(in: text, options: [], range: NSRange(location: 0, length: ns.length))
-        for m in matches.reversed() {
+        for m in matches {
             if let inner = RX.group(m, 1, text) {
                 think.append(inner.trimmingCharacters(in: .whitespacesAndNewlines))
             }
+        }
+        for m in matches.reversed() {
             text = (text as NSString).replacingCharacters(in: m.range, with: "")
         }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
