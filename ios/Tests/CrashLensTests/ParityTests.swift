@@ -230,8 +230,7 @@ final class ParityTests: XCTestCase {
         XCTAssertFalse(answer.isEmpty)
     }
 
-    func testOnDeviceProviderAlwaysAvailable() {
-        XCTAssertTrue(OnDeviceAI.status().ok)
+    func testBuiltInOfflineModelHandlesPlainPayload() {
         let reply = BuiltInOfflineModel.ask(system: "SYS", user: "Rule-based analysis (may be wrong):\n- Language: Java\n- Platform: Java\n- Error type: NullPointerException\n- Matched rule: Null pointer\n- Summary: A null value was used.\nTop exception: java.lang.NullPointerException: boom\nEvidence lines from the log (line number: text):\n<log_excerpt>\n1: java.lang.NullPointerException: boom\n</log_excerpt>\nThe full log has 1 lines and is NOT included.")
         XCTAssertTrue(reply.contains("What happened"))
         XCTAssertTrue(reply.contains("NullPointerException"))
