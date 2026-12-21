@@ -100,7 +100,7 @@ final class ParityTests: XCTestCase {
     }
 
     func testReduceLogMatchesTypeScript() {
-        let big = Array(0..<20000).map { "[INFO] line \($0)" }
+        let big = (0..<20000).map { $0 == 10000 ? "java.lang.OutOfMemoryError: Java heap space" : "[INFO] line \($0)" }
         let text = big.joined(separator: "\n")
         let (out, note) = reduceLog(text)
         let expected = list("reduce").first
