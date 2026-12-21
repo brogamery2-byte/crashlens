@@ -14,7 +14,7 @@
 
 CrashLens is an open-source developer tool that takes error messages, stack traces and crash logs and explains what happened, why, and what to try. Analysis is deterministic (parsers and pattern matching) and runs entirely in your browser or app.
 
-The `version/2.0-alpha` branch adds a native iOS app (SwiftUI with Liquid Glass, made for sideloading with SideStore), more error patterns (including Swift/iOS crashes), and AI second opinions that work offline with Apple's on-device model or local Ollama/LM Studio/llama.cpp servers.
+The `version/2.0-alpha` branch adds a native iOS app (SwiftUI with Liquid Glass, made for sideloading with SideStore), more error patterns (including Swift/iOS crashes), and AI second opinions that work offline with Apple's on-device model, a built-in offline model on every device, or local Ollama/LM Studio/llama.cpp servers.
 
 > Status: early version. The UI is a single static page (`index.html`); the analysis engine also exists as tested TypeScript modules in `src/`.
 
@@ -56,7 +56,7 @@ The UI uses ES modules, so opening `index.html` directly from disk no longer wor
 
 ## iOS app (SideStore)
 
-The iOS app is a native SwiftUI app (no WebView, no Capacitor). It is in `ios/` and uses the bundle ID `dev.crashlens.app`. It has the same analyzer and error patterns, a Liquid Glass interface on iOS 26 (and frosted glass cards on iOS 16–18), and offline AI through Apple's built-in Foundation Models model.
+The iOS app is a native SwiftUI app (no WebView, no Capacitor). It is in `ios/` and uses the bundle ID `dev.crashlens.app`. It has the same analyzer and error patterns, a Liquid Glass interface on iOS 26 (and frosted glass cards on iOS 16–18), and offline AI. The on-device AI uses Apple's Foundation Models model when Apple Intelligence is available; on other devices it uses CrashLens's built-in offline model, which needs no download and no Apple Intelligence.
 
 **Build an unsigned IPA with GitHub Actions (no Mac needed).** Push to a `version/**` branch or run the **iOS unsigned IPA** workflow by hand. It builds on a macOS 26 runner with Xcode 26 and uploads `CrashLens-unsigned.ipa` as an artifact. SideStore signs the app on the device with your own Apple ID, so no certificates or Apple Developer account are needed here.
 
@@ -90,7 +90,7 @@ Notes: the iOS deployment target is iOS 16.0. The app uses the local network onl
 
 AI second opinion is still off by default. In Settings you can choose:
 
-- **On-device model (offline, no key):** in the iOS app, runs Apple's built-in model (Foundation Models, iOS 26 or later with Apple Intelligence). No download, no key, no network. In the web version, runs a small model in the browser with WebGPU (WebLLM); the weights are downloaded once and kept on the device.
+- **On-device model (offline, no key):** in the iOS app, runs Apple's built-in model (Foundation Models, iOS 26 or later with Apple Intelligence) when it is available. On every other phone or tablet, it uses CrashLens's built-in offline model, which turns the rule-based findings into a short answer with no download, no key, no network and no Apple Intelligence. It is not a neural language model. In the web version, runs a small model in the browser with WebGPU (WebLLM); the weights are downloaded once and kept on the device.
 - **OpenAI-compatible local server:** Ollama, LM Studio or llama.cpp on the same device or on your local network. Pick a preset, enter the base URL, and leave the key empty. For Ollama, allow the app origin with `OLLAMA_ORIGINS` if it blocks browser requests.
 - **Cloud providers:** Anthropic, Google Gemini, or a hosted OpenAI-compatible API with your own key.
 
@@ -101,6 +101,13 @@ All choices keep the same safety rule: nothing is sent or generated until you re
 ```
 npm run typecheck   # tsc --noEmit
 npm test            # vitest
+```
+
+Swift tests for the iOS analyzer and AI helpers use fixtures generated from the TypeScript code. The iOS workflow runs them before it builds the app:
+
+```
+npx esbuild scripts/gen-swift-fixtures.ts --bundle --platform=node --format=esm --outfile=/tmp/gen-swift-fixtures.mjs && node /tmp/gen-swift-fixtures.mjs
+swift test --package-path ios   # macOS only
 ```
 
 ## Project structure
