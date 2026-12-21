@@ -5,6 +5,7 @@ import PackageDescription
 // The iOS app itself is built from ios/App/App.xcodeproj; this package compiles the same source files on macOS.
 let package = Package(
     name: "CrashLensCore",
+    defaultLocalization: "en",
     platforms: [.macOS(.v13)],
     targets: [
         .target(
@@ -20,6 +21,7 @@ let package = Package(
                 "SettingsView.swift",
                 "Theme.swift",
                 "Assets.xcassets",
+                "Base.lproj",
                 "Info.plist",
             ]
         ),
