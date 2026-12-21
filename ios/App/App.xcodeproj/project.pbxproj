@@ -20,6 +20,9 @@
 		AA000000000000000000010B /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010B /* HistoryView.swift */; };
 		AA000000000000000000010C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010C /* SettingsView.swift */; };
 		AA000000000000000000010D /* OfflineModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010D /* OfflineModel.swift */; };
+		AA000000000000000000010E /* LocalLLM.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010E /* LocalLLM.swift */; };
+		AA000000000000000000010F /* LocalModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000010F /* LocalModelStore.swift */; };
+		AA0000000000000000000301 /* SwiftLlama in Frameworks */ = {isa = PBXBuildFile; productRef = DD0000000000000000000001 /* SwiftLlama */; };
 		AA0000000000000000000201 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000201 /* Assets.xcassets */; };
 		AA0000000000000000000202 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000202 /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -39,6 +42,8 @@
 		BB000000000000000000010B /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		BB000000000000000000010C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		BB000000000000000000010D /* OfflineModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineModel.swift; sourceTree = "<group>"; };
+		BB000000000000000000010E /* LocalLLM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLLM.swift; sourceTree = "<group>"; };
+		BB000000000000000000010F /* LocalModelStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelStore.swift; sourceTree = "<group>"; };
 		BB0000000000000000000201 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0000000000000000000202 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		BB0000000000000000000203 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -49,6 +54,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0000000000000000000301 /* SwiftLlama in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -79,6 +85,8 @@
 				BB000000000000000000010B /* HistoryView.swift */,
 				BB000000000000000000010C /* SettingsView.swift */,
 				BB000000000000000000010D /* OfflineModel.swift */,
+				BB000000000000000000010E /* LocalLLM.swift */,
+				BB000000000000000000010F /* LocalModelStore.swift */,
 				BB0000000000000000000201 /* Assets.xcassets */,
 				CC0000000000000000000202 /* LaunchScreen.storyboard */,
 				BB0000000000000000000203 /* Info.plist */,
@@ -110,6 +118,9 @@
 			dependencies = (
 			);
 			name = App;
+			packageProductDependencies = (
+				DD0000000000000000000001 /* SwiftLlama */,
+			);
 			productName = App;
 			productReference = BB0000000000000000000000 /* App.app */;
 			productType = "com.apple.product-type.application";
@@ -139,6 +150,9 @@
 				Base,
 			);
 			mainGroup = CC0000000000000000000010;
+			packageReferences = (
+				EE0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-llama-cpp" */,
+			);
 			productRefGroup = CC0000000000000000000012 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -178,6 +192,8 @@
 				AA000000000000000000010B /* HistoryView.swift in Sources */,
 				AA000000000000000000010C /* SettingsView.swift in Sources */,
 				AA000000000000000000010D /* OfflineModel.swift in Sources */,
+				AA000000000000000000010E /* LocalLLM.swift in Sources */,
+				AA000000000000000000010F /* LocalModelStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,7 +240,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -257,7 +273,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -274,7 +290,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -295,7 +311,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -330,6 +346,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		EE0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-llama-cpp" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pgorzelany/swift-llama-cpp";
+			requirement = {
+				kind = exactVersion;
+				version = 1.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		DD0000000000000000000001 /* SwiftLlama */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EE0000000000000000000001 /* XCRemoteSwiftPackageReference "swift-llama-cpp" */;
+			productName = SwiftLlama;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CC0000000000000000000013 /* Project object */;
 }

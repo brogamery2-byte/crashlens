@@ -510,7 +510,10 @@ struct AISectionView: View {
             if OnDeviceAI.appleModelAvailable {
                 return "Runs Apple's built-in model on this device. No network, no key. Review the excerpt first."
             }
-            return "Runs CrashLens's built-in offline model on this device. No network, no key, and no Apple Intelligence needed. Review the excerpt first."
+            if let local = LocalModelStore.activeModel() {
+                return "Runs the downloaded local model (\(local.name)) on this device with llama.cpp. No network, no key. Review the excerpt first."
+            }
+            return "Runs CrashLens's built-in offline model on this device. No network, no key, and no Apple Intelligence needed. You can download a small real language model in Settings. Review the excerpt first."
         }
         return "Sends a short, redacted summary to \(label) for a second opinion. You review it first."
     }

@@ -17,6 +17,8 @@ let package = Package(
                 "ContentView.swift",
                 "HistoryView.swift",
                 "OnDeviceAI.swift",
+                "LocalLLM.swift",
+                "LocalModelStore.swift",
                 "ResultView.swift",
                 "SettingsView.swift",
                 "Theme.swift",

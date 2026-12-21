@@ -1,7 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @StateObject private var localModels = LocalModelStore.shared
+    @State private var showModelImporter = false
     @State private var testStatus = ""
 
     var body: some View {
@@ -81,21 +84,114 @@ struct SettingsView: View {
 
     @ViewBuilder private var onDevicePanel: some View {
         let apple = OnDeviceAI.appleStatus()
-        Text("Runs offline on this device. No download, no key, no account, and nothing leaves the device. On iOS 26 or later with Apple Intelligence, Apple's built-in language model writes the answer. On every other phone and tablet, CrashLens's built-in offline model writes the answer from the rule-based analysis.")
+        Text("Runs offline on this device. No key, no account, and nothing leaves the device. On iOS 26 or later with Apple Intelligence, Apple's built-in language model writes the answer. On other phones and tablets you can download a small real language model that runs with llama.cpp. Without a downloaded model, CrashLens uses its built-in offline model, which explains the rule-based findings and needs no download.")
             .font(.footnote).foregroundStyle(.secondary)
         if apple.ok {
             Label("Apple's built-in model is ready. It works with no network.", systemImage: "checkmark.seal.fill")
                 .font(.footnote)
                 .foregroundStyle(Palette.green)
         } else {
-            Label("Using the built-in offline model. It works on this device with no network.", systemImage: "checkmark.seal.fill")
-                .font(.footnote)
-                .foregroundStyle(Palette.green)
-            Text("\(apple.reason ?? "Apple's built-in model is not available.") The built-in offline model explains the rule-based findings and needs no download.")
-                .font(.caption).foregroundStyle(.secondary)
-            Text("Tip: choose OpenAI-compatible below to use a local Ollama, LM Studio or llama.cpp server on your computer or home network.")
+            Text("\(apple.reason ?? "Apple's built-in model is not available.")")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        localModelPanel
+    }
+
+    @ViewBuilder private var localModelPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider()
+            Text("Local language model (llama.cpp)").font(.subheadline.weight(.semibold))
+            if OnDeviceAI.appleModelAvailable {
+                Text("Apple's built-in model is used first. You can still download a local model as a backup.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let active = LocalModelStore.activeModel() {
+                Label("Ready: \(active.name). Offline answers come from this model.", systemImage: "checkmark.seal.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.green)
+            } else {
+                Text("No local model downloaded yet. Answers use the built-in offline model (rule-based text).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(LocalModelCatalog.models + LocalModelStore.importedModels().filter(LocalModelStore.isInstalled)) { item in
+                modelRow(item)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    showModelImporter = true
+                } label: {
+                    Label("Import GGUF file", systemImage: "folder")
+                }
+                .buttonStyle(LiquidButtonStyle())
+            }
+            if let err = localModels.errorMessage {
+                Text("✕ \(err)").font(.caption).foregroundStyle(Palette.red)
+            }
+            Text("The model file is downloaded once over HTTPS from Hugging Face and checked with SHA-256. After that, answers work with no network. CrashLens only reads the file. The models are Apache 2.0 licensed. A 360M–0.5B parameter model is small: it writes more natural text than the built-in rules, but it can be slow on older phones and it can be wrong. If a question is too long or the model fails, CrashLens falls back to the built-in offline model.")
+                .font(.caption).foregroundStyle(.secondary)
+            Text("Tip: you can also use a local Ollama, LM Studio or llama.cpp server on your computer with the OpenAI-compatible provider below.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .fileImporter(isPresented: $showModelImporter, allowedContentTypes: [UTType(filenameExtension: "gguf") ?? .data], allowsMultipleSelection: false) { outcome in
+            switch outcome {
+            case .success(let urls):
+                if let url = urls.first { localModels.importFile(url) }
+            case .failure(let error):
+                localModels.errorMessage = "Could not open the file: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func modelRow(_ item: LocalModelInfo) -> some View {
+        let installed = LocalModelStore.isInstalled(item)
+        let isActive = localModels.activeID == item.id
+        let isDownloading = localModels.downloadingID == item.id
+        let sizeText = ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file)
+        return VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(.footnote.weight(.semibold))
+                Text("\(sizeText) · \(item.note)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if isDownloading {
+                ProgressView(value: localModels.progress)
+                    .tint(Palette.accent)
+                HStack(spacing: 8) {
+                    Text("\(Int(localModels.progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    if let msg = localModels.statusMessage, !msg.isEmpty {
+                        Text(msg).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Cancel") { localModels.cancelDownload() }
+                        .buttonStyle(LiquidButtonStyle())
+                }
+            } else if installed {
+                HStack(spacing: 8) {
+                    if isActive {
+                        Label("In use", systemImage: "checkmark.circle.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Palette.green)
+                    } else {
+                        Button("Use this model") { localModels.use(item) }
+                            .buttonStyle(LiquidButtonStyle())
+                    }
+                    Spacer()
+                    Button("Remove") { localModels.remove(item) }
+                        .buttonStyle(LiquidButtonStyle())
+                }
+            } else if item.downloadURL != nil {
+                Button {
+                    localModels.download(item)
+                } label: {
+                    Label("Download (\(sizeText))", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(LiquidButtonStyle())
+                .disabled(localModels.downloadingID != nil)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     @ViewBuilder private var cloudPanel: some View {

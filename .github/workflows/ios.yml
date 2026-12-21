@@ -17,6 +17,8 @@ jobs:
         run: xcode-select -p && xcodebuild -version
       - name: Run Swift unit tests (parity with TypeScript fixtures)
         run: swift test --package-path ios
+      - name: Resolve Swift packages (llama.cpp runtime)
+        run: xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath build
       - name: Build the app without code signing
         run: |
           set +e

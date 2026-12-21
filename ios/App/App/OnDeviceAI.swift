@@ -4,8 +4,9 @@ import FoundationModels
 #endif
 
 /// Offline AI that runs on this device. It uses Apple's built-in system model (Foundation Models, iOS 26+,
-/// with Apple Intelligence) when available. On every other phone or iPad it uses CrashLens's built-in
-/// offline model, which needs no download, no key, no network and no Apple Intelligence.
+/// with Apple Intelligence) when available. On other phones and tablets it uses a downloaded small
+/// language model that runs with llama.cpp when one is installed. Without a downloaded model it uses
+/// CrashLens's built-in offline model, which needs no download, no key, no network and no Apple Intelligence.
 /// The user can also use a local Ollama / LM Studio / llama.cpp server or a cloud provider.
 enum OnDeviceAI {
     /// True when Apple's system model is usable on this device.
@@ -41,7 +42,9 @@ enum OnDeviceAI {
 
     /// Short description shown in the app for what will answer.
     static func modelLabel() -> String {
-        appleModelAvailable ? "Apple's built-in language model" : BuiltInOfflineModel.label
+        if appleModelAvailable { return "Apple's built-in language model" }
+        if let model = LocalModelStore.activeModel() { return "Local model: \(model.name) (llama.cpp)" }
+        return BuiltInOfflineModel.label
     }
 
     static func ask(system: String, user: String) async throws -> String {
@@ -65,6 +68,15 @@ enum OnDeviceAI {
             }
         }
         #endif
+        if let url = LocalModelStore.readyURL(), let model = LocalModelStore.activeModel() {
+            do {
+                return try await LocalLLM.ask(system: system, user: user, modelURL: url)
+            } catch {
+                var fallback = BuiltInOfflineModel.ask(system: system, user: user)
+                fallback += "\n\nNote: the downloaded local model (\(model.name)) failed: \(error.localizedDescription) This answer comes from the built-in offline model."
+                return fallback
+            }
+        }
         let answer = BuiltInOfflineModel.ask(system: system, user: user)
         if answer.isEmpty {
             throw AIError.message("The offline model returned an empty answer. Try again.")
