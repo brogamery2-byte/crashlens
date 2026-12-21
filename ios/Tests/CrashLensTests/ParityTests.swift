@@ -110,6 +110,17 @@ final class ParityTests: XCTestCase {
         XCTAssertTrue(out.contains("OutOfMemoryError"))
     }
 
+    func testPrepareAnalysisRemapsEvidenceLineNumbers() {
+        let lines = (0..<20000).map { $0 == 10000 ? "java.lang.OutOfMemoryError: Java heap space" : "[INFO] line \($0)" }
+        let prepared = prepareAnalysis(lines.joined(separator: "\n"))
+        XCTAssertEqual(prepared.result?.pattern, "java-oom")
+        XCTAssertTrue(prepared.result?.evidence.contains(where: { $0.n == 10001 }) ?? false, "Evidence should point at original log line 10001")
+        XCTAssertEqual(prepared.lines.count, 20000)
+        let small = prepareAnalysis("java.lang.NullPointerException\n\tat a.B.c(B.java:1)\n")
+        XCTAssertEqual(small.result?.evidence.first?.n, 1)
+        XCTAssertEqual(small.lines.count, 3)
+    }
+
     func testBundledSamplesAndLargeLog() {
         for sample in SAMPLES {
             XCTAssertNotNil(analyze(sample.text), "Sample failed: \(sample.name)")

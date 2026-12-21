@@ -72,7 +72,7 @@ private struct InputView: View {
     @FocusState private var editorFocused: Bool
 
     private var lineCount: Int {
-        model.rawInput.isEmpty ? 0 : model.rawInput.components(separatedBy: "\n").count
+        model.rawInput.isEmpty ? 0 : model.rawInput.utf8.reduce(1) { $0 + ($1 == 10 ? 1 : 0) }
     }
 
     var body: some View {
@@ -134,11 +134,11 @@ private struct InputView: View {
                     }
                 }
 
-                editorCard
-
                 if let notice = model.notice {
                     NoticeView(notice: notice)
                 }
+
+                editorCard
 
                 Text("Analysis runs on this device. Nothing is uploaded, and nothing from your log is ever executed.")
                     .font(.caption)

@@ -51,6 +51,7 @@ struct LiquidButtonStyle: ButtonStyle {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
+                        .contentShape(Capsule())
                         .glassEffect(.regular.tint(Palette.accent).interactive(), in: .capsule)
                 } else {
                     configuration.label
@@ -58,6 +59,7 @@ struct LiquidButtonStyle: ButtonStyle {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
+                        .contentShape(Capsule())
                         .glassEffect(.regular.interactive(), in: .capsule)
                 }
             } else {
@@ -66,6 +68,7 @@ struct LiquidButtonStyle: ButtonStyle {
                     .foregroundStyle(prominent ? Color.white : Color.primary)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
+                    .contentShape(Capsule())
                     .background(prominent ? Palette.accent : Color(.secondarySystemBackground), in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
             }

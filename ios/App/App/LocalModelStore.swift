@@ -173,10 +173,11 @@ final class LocalModelStore: ObservableObject {
         }
         download = d
         downloadTask = Task { [weak self] in
+            guard let self = self else { return }
             do {
                 let tmp = try await d.start()
                 await MainActor.run {
-                    if self?.downloadingID == model.id { self?.statusMessage = "Checking the file…" }
+                    if self.downloadingID == model.id { self.statusMessage = "Checking the file…" }
                 }
                 let hash = try await Task.detached(priority: .utility) {
                     try LocalModelStore.sha256(of: tmp)
@@ -188,25 +189,23 @@ final class LocalModelStore: ObservableObject {
                 let dest = LocalModelStore.fileURL(forFile: model.file)
                 try? FileManager.default.removeItem(at: dest)
                 try FileManager.default.moveItem(at: tmp, to: dest)
-                var accepted = false
-                await MainActor.run {
-                    if self?.downloadingID == model.id {
-                        accepted = true
-                        self?.downloadingID = nil
-                        self?.download = nil
-                        self?.downloadTask = nil
-                        self?.progress = 1
-                        self?.statusMessage = nil
-                        self?.use(model)
-                        self?.reload()
-                    }
+                let accepted = await MainActor.run { () -> Bool in
+                    guard self.downloadingID == model.id else { return false }
+                    self.downloadingID = nil
+                    self.download = nil
+                    self.downloadTask = nil
+                    self.progress = 1
+                    self.statusMessage = nil
+                    self.use(model)
+                    self.reload()
+                    return true
                 }
                 if !accepted {
                     try? FileManager.default.removeItem(at: dest)
                 }
             } catch {
                 await MainActor.run {
-                    guard let self = self, self.downloadingID == model.id else { return }
+                    guard self.downloadingID == model.id else { return }
                     self.downloadingID = nil
                     self.download = nil
                     self.downloadTask = nil
@@ -258,6 +257,8 @@ final class LocalModelStore: ObservableObject {
             if let model = Self.allModels().first(where: { $0.file == name }) {
                 use(model)
             }
+            // Drop any loaded weights so the next question reads the imported file.
+            Task { await LocalLLM.unload() }
             reload()
         } catch {
             errorMessage = "Could not import the file: \(error.localizedDescription)"

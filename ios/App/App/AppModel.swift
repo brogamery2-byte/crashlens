@@ -150,6 +150,7 @@ final class AppModel: ObservableObject {
     func copyJSON() {
         guard let r = result else { return }
         let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let report = ExportReport(
             version: 1,
             createdAt: formatter.string(from: Date()),
@@ -266,15 +267,14 @@ final class AppModel: ObservableObject {
         notice = Notice(kind: .info, title: "Analyzing…", body: heldText != nil ? "Scanning the whole file." : "")
         let wasLarge = heldText != nil
         Task {
-            let reduced = await Task.detached(priority: .userInitiated) { reduceLog(text) }.value
-            let found = await Task.detached(priority: .userInitiated) { analyze(reduced.text) }.value
+            let prepared = await Task.detached(priority: .userInitiated) { prepareAnalysis(text) }.value
             await MainActor.run {
                 self.busy = false
-                guard var r = found else {
+                guard var r = prepared.result else {
                     self.notice = Notice(kind: .warn, title: "No recognizable error found", body: "CrashLens found no exception, stack trace or known error pattern. Include the full output around the failure, including lines that start with \"Caused by\" or \"Traceback\".")
                     return
                 }
-                r.lines = normalizeLog(text).components(separatedBy: "\n")
+                r.lines = prepared.lines
                 self.result = r
                 if !wasLarge { self.rawInput = text }
                 self.notice = nil

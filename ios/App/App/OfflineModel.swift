@@ -167,7 +167,7 @@ enum BuiltInOfflineModel {
         } else if key.contains("cors") {
             steps.append("1. Allow this origin in the server's CORS headers (Access-Control-Allow-Origin).")
             steps.append("2. Or send the request through the same origin instead of calling the API from the page.")
-        } else if key.contains("nullpointer") || key.contains("undefined") || key.contains("is not a function") || key.contains("get") {
+        } else if key.contains("nullpointer") || key.contains("undefined") || key.contains("is not a function") || key.contains("cannot read propert") || key.contains("attributeerror") || key.contains("has no attribute") {
             steps.append("1. Look at the code named in the top stack frame.")
             steps.append("2. Add a null or undefined check before the value is used, then run the app again.")
         } else if key.contains("syntaxerror") || key.contains("json") || key.contains("ts2") || key.contains("error ts") {

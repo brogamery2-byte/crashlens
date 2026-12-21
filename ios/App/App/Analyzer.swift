@@ -48,10 +48,20 @@ func normalizeLog(_ raw: String) -> String {
     return out as String
 }
 
+/// A reduced view of a very large log. `lines` holds the kept lines plus omission markers.
+/// `map[k]` is the 1-based line number in the original log for `lines[k]`, or 0 for an omission marker.
+struct ReducedLog {
+    let lines: [String]
+    let map: [Int]
+    let note: String?
+}
+
 /// Shrinks very large logs to error-adjacent lines so the analysis stays responsive.
-func reduceLog(_ t: String) -> (text: String, note: String?) {
+func reduceLogLines(_ t: String) -> ReducedLog {
     let lines = t.components(separatedBy: "\n")
-    if t.count < 1_000_000 && lines.count < 8000 { return (t, nil) }
+    if t.count < 1_000_000 && lines.count < 8000 {
+        return ReducedLog(lines: lines, map: Array(1...max(1, lines.count)), note: nil)
+    }
     var keep = Set<Int>()
     let keepLine = clRegex(#"^\s+at |Caused by|Traceback|FATAL|fatal:|undefined reference"#)
     for (i, l) in lines.enumerated() {
@@ -61,20 +71,75 @@ func reduceLog(_ t: String) -> (text: String, note: String?) {
         }
     }
     var out: [String] = []
+    var map: [Int] = []
     var last = -1
     for i in keep.sorted() {
-        if i != last + 1 { out.append("… [\(i - last - 1) lines omitted] …") }
+        if i != last + 1 {
+            out.append("… [\(i - last - 1) lines omitted] …")
+            map.append(0)
+        }
         out.append(lines[i])
+        map.append(i + 1)
         last = i
     }
-    var o = out.joined(separator: "\n")
-    if o.count > 1_000_000 {
+    let mb = String(format: "%.1f", Double(t.utf8.count) / 1_000_000.0)
+    return ReducedLog(
+        lines: out,
+        map: map,
+        note: "This log is \(mb) MB. CrashLens extracted the most relevant sections instead of loading the entire file into the analysis interface."
+    )
+}
+
+/// Shrinks very large logs to error-adjacent lines and returns the reduced text.
+func reduceLog(_ t: String) -> (text: String, note: String?) {
+    let reduced = reduceLogLines(t)
+    var o = reduced.lines.joined(separator: "\n")
+    if reduced.note != nil && o.count > 1_000_000 {
         let head = String(o.prefix(500_000))
         let tail = String(o.suffix(500_000))
         o = head + "\n… [truncated] …\n" + tail
     }
-    let mb = String(format: "%.1f", Double(t.utf8.count) / 1_000_000.0)
-    return (o, "This log is \(mb) MB. CrashLens extracted the most relevant sections instead of loading the entire file into the analysis interface.")
+    return (o, reduced.note)
+}
+
+/// The result of preparing a log for the Analyze button. `lines` are the full normalized log lines.
+struct PreparedAnalysis {
+    let result: AnalysisResult?
+    let lines: [String]
+}
+
+/// Normalizes the log, uses a reduced view for very large logs so the phone stays fast, and maps
+/// evidence line numbers back to the original log so "Show in original log" points at the right line.
+func prepareAnalysis(_ raw: String) -> PreparedAnalysis {
+    let normalized = normalizeLog(raw)
+    let allLines = normalized.components(separatedBy: "\n")
+    let reduced = reduceLogLines(normalized)
+    guard reduced.note != nil else {
+        return PreparedAnalysis(result: analyze(normalized), lines: allLines)
+    }
+    let reducedText = reduced.lines.joined(separator: "\n")
+    if reducedText.count > 1_000_000 {
+        // Too large to keep a reliable line map; analyze the full text instead.
+        return PreparedAnalysis(result: analyze(normalized), lines: allLines)
+    }
+    let result = analyze(reducedText).map { remapLineNumbers($0, map: reduced.map) }
+    return PreparedAnalysis(result: result, lines: allLines)
+}
+
+/// Rewrites line numbers in a result that was built from reduced text so they point at the original log.
+func remapLineNumbers(_ r: AnalysisResult, map: [Int]) -> AnalysisResult {
+    func original(_ n: Int) -> Int {
+        n >= 1 && n <= map.count ? map[n - 1] : n
+    }
+    var out = r
+    out.evidence = r.evidence.compactMap { e in
+        let n = original(e.n)
+        return n > 0 ? Evidence(n: n, t: e.t) : nil
+    }
+    out.exc = r.exc.map { (e: ExcLine) -> ExcLine in var copy = e; copy.n = original(copy.n); return copy }
+    out.root = r.root.map { (e: ExcLine) -> ExcLine in var copy = e; copy.n = original(copy.n); return copy }
+    out.frames = r.frames.map { (f: StackFrame) -> StackFrame in var copy = f; copy.n = original(copy.n); return copy }
+    return out
 }
 
 // MARK: - Stack trace parsing

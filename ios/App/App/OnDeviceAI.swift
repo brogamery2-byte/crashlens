@@ -73,7 +73,7 @@ enum OnDeviceAI {
                 return try await LocalLLM.ask(system: system, user: user, modelURL: url)
             } catch {
                 var fallback = BuiltInOfflineModel.ask(system: system, user: user)
-                fallback += "\n\nNote: the downloaded local model (\(model.name)) failed: \(error.localizedDescription) This answer comes from the built-in offline model."
+                fallback += "\n\nNote: the downloaded local model (\(model.name)) failed: \(error.localizedDescription)\nThis answer comes from the built-in offline model."
                 return fallback
             }
         }
